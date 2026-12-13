@@ -1,0 +1,76 @@
+.report-page { padding: 18px var(--gutter) 0; }
+.page-heading { display: flex; align-items: center; gap: 10px; margin-bottom: 18px; }
+.page-heading a {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  background: white;
+  border: 1px solid #dce5ed;
+  border-radius: 12px;
+}
+.page-heading h1 { font-weight: 800; font-size: 20px; letter-spacing: -.5px; }
+.field-title { display: block; margin-bottom: 8px; font-size: 14px; font-weight: 800; }
+.field {
+  display: block;
+  width: 100%;
+  padding: 11px 12px;
+  border: 1px solid #cbd6df;
+  background: white;
+  border-radius: 12px;
+  font-size: 15px;
+}
+.field::placeholder { color: #637389; }
+.field:focus { outline: 2px solid var(--color-leaf); outline-offset: 1px; }
+.field.search-field { padding-left: 40px; }
+.category-chip, .photo-upload, .location-button, .primary-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 750;
+  gap: 8px;
+  width: 100%;
+  min-height: 46px;
+  border-radius: 12px;
+}
+.category-chip {
+  width: auto;
+  min-height: 37px;
+  border: 1px solid #d8e1e9;
+  background: white;
+  font-size: 12.5px;
+  padding: 7px 11px;
+  gap: 4px;
+  border-radius: 20px;
+}
+.category-chip svg { display: none; }
+.category-chip:has(input:checked) svg { display: block; }
+.report-page [role="group"] .category-chip { flex-basis: 28%; }
+.report-page [role="group"] .category-chip:nth-last-child(-n+2) { flex-basis: 44%; }
+.category-chip:has(input:checked), .category-chip[aria-pressed=true] {
+  color: #006146;
+  border-color: var(--color-leaf);
+  background: #e3f9f0;
+}
+.category-chip:has(:focus-visible), .photo-upload:focus-within {
+  outline: 2px solid var(--color-sea);
+  outline-offset: 2px;
+}
+.photo-upload {
+  background: #f8fafc;
+  color: #40566e;
+  border: 1px dashed #92a9bf;
+  min-height: 72px;
+}
+.location-button { background: #eaf5ff; color: #075985; }
+.location-map { height: 215px; margin-top: 12px; border-radius: 12px; isolation: isolate; z-index: 0; }
+.primary-button { min-height: 50px; color: white; background: #047857; }
+.primary-button:hover { background: #00664a; }
+button:disabled { opacity: .65; cursor: wait; }
+.error-box { padding: 12px; font-size: 13px; border-radius: 12px; color: #991b1b; background: #fee2e2; }
+@media (max-width: 359px) {
+  .category-chip { font-size: 12px; padding-inline: 9px; }
+  .page-heading h1 { font-size: 18px; }
+}

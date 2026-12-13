@@ -1,0 +1,69 @@
+.content:has(.city-map) { padding-bottom: 0; overflow: hidden; }
+.city-map { height: 100%; display: flex; flex-direction: column; }
+.map-tools { padding: 12px 0; background: white; box-shadow: 0 4px 14px #18324a18; z-index: 1; }
+.filter-strip {
+  display: flex;
+  align-items: center;
+  overflow-x: auto;
+  padding: 3px 14px;
+  scrollbar-width: none;
+  gap: 7px;
+}
+.filter-strip button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid #dbe3eb;
+  background: #fff;
+  padding: 8px 11px;
+  border-radius: 20px;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 700;
+}
+.filter-strip button span { height: 8px; width: 8px; border-radius: 50%; }
+.filter-strip button[aria-pressed=true] { background: #e8fbf2; color: #00664a; border-color: #059669; }
+.issue-map { height: 100%; width: 100%; isolation: isolate; z-index: 0; }
+.issue-dot {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  border: 3px solid white;
+  border-radius: 50%;
+  box-shadow: 0 1px 7px #0e253c55, 0 0 0 var(--spread) #0284c71f;
+}
+.issue-dot span { background: white; font: 800 12px/1 system-ui; border-radius: 99px; padding: 3px; }
+.issue-dot span:empty { padding: 0; height: 7px; width: 7px; }
+.fit-map {
+  position: absolute;
+  z-index: 500;
+  right: 12px;
+  top: 12px;
+  background: white;
+  border-radius: 10px;
+  padding: 11px;
+  box-shadow: 0 2px 9px #14283d33;
+}
+.map-detail, .map-note {
+  position: absolute;
+  bottom: 36px;
+  left: 12px;
+  right: 12px;
+  max-height: calc(100% - 40px);
+  overflow: auto;
+  padding: 15px;
+  box-shadow: 0 4px 24px #0d334431;
+}
+.map-note {
+  background: white;
+  border-radius: 12px;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 700;
+  width: fit-content;
+  margin: auto;
+}
+@media (max-height: 540px) {
+  .map-tools > div:first-child { display: none; }
+  .map-tools { padding: 3px 0; }
+}

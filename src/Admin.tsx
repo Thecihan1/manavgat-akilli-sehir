@@ -1,0 +1,210 @@
+import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
+import {
+  ArrowDownWideNarrow, ArrowLeft, CheckCircle2, ChevronRight, ClipboardList, Clock3,
+  HardHat, Image as ImageIcon, ListFilter, Map, MapPin, Search, ThumbsUp, X,
+} from 'lucide-react'
+import { date, normalize, statuses, trackingCode, type Report } from './lib/reports'
+import { useReports } from './lib/useReports'
+import { StatusBadge } from './ReportParts'
+import { ReportMap } from './ReportMap'
+import { hasLocation, statusColors } from './lib/locations'
+import ReportDrawer from './ReportDrawer'
+import AdminAccess, { AdminLogout } from './AdminAccess'
+import './admin.css'
+
+function Summary({ rows }: { rows: Report[] | null }) {
+  const counts = (rows ?? []).reduce((totals, row) => {
+    totals[row.status] = (totals[row.status] ?? 0) + 1
+    return totals
+  }, {} as Record<string, number>)
+  const cards = [
+    { label: 'Toplam Bildirim', count: rows?.length, icon: ClipboardList, color: 'bg-slate-100 text-slate-700' },
+    { label: 'Bekleyen', count: counts['Alındı'] ?? 0, icon: Clock3, color: 'bg-orange-50 text-orange-600' },
+    { label: 'İşlemde', count: (counts['İnceleniyor'] ?? 0) + (counts['Saha Ekibinde'] ?? 0), icon: HardHat, color: 'bg-sky-50 text-sky-700' },
+    { label: 'Çözülen', count: counts['Çözüldü'] ?? 0, icon: CheckCircle2, color: 'bg-emerald-50 text-emerald-700' },
+  ]
+  return (
+    <section className="summary" aria-label="Genel durum">
+      {cards.map(({ label, count, icon: Icon, color }) => (
+        <div key={label}>
+          <span className={color}><Icon size={23} /></span>
+          <dl><dt>{label}</dt><dd>{rows ? count : '—'}</dd></dl>
+        </div>
+      ))}
+    </section>
+  )
+}
+
+function ReportTable({ rows, onOpen }: { rows: Report[], onOpen: (id: string) => void }) {
+  return (
+    <div className="overflow-x-auto">
+      <table className="report-table">
+        <thead>
+          <tr>
+            <th>Bildirim</th><th>Kategori</th><th>Mahalle</th><th>Tarih</th>
+            <th>Durum</th><th>Destek</th><th><span className="sr-only">Detay</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(row => (
+            <tr key={row.id} onClick={() => onOpen(row.id)}>
+              <td>
+                <button className="table-link" type="button">
+                  {row.image_url ? <img src={row.image_url} loading="lazy" alt="" /> : <span><ImageIcon size={18} /></span>}
+                  <span className="min-w-0"><strong>{row.title}</strong><small>#{trackingCode(row.id)}</small></span>
+                </button>
+              </td>
+              <td>{row.category}</td>
+              <td>{row.neighborhood || '—'}</td>
+              <td>{date.format(new Date(row.created_at))}</td>
+              <td><StatusBadge status={row.status} /></td>
+              <td><span className="flex items-center gap-1.5 font-bold"><ThumbsUp size={15} />{row.upvotes}</span></td>
+              <td><ChevronRight size={17} /></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+type Filters = { status: string, category: string, neighborhood: string, keyword: string }
+const initial: Filters = { status: '', category: '', neighborhood: '', keyword: '' }
+
+function options(rows: Report[], key: 'category' | 'neighborhood') {
+  return Array.from(new Set(rows.map(row => row[key]).filter(Boolean))).sort((a, b) => a.localeCompare(b, 'tr'))
+}
+
+export default function Admin() {
+  return <AdminAccess><Dashboard /></AdminAccess>
+}
+
+function Dashboard() {
+  const { reports, failed, live, retry, updateReport } = useReports(true)
+  const [mapView, setMapView] = useState(false)
+  const [filters, setFilters] = useState(initial)
+  const [sort, setSort] = useState('latest')
+  const [ids, setIds] = useState<string[]>([])
+  const [selectedId, setSelectedId] = useState('')
+  const [feedback, setFeedback] = useState('')
+  const rows = reports ?? []
+
+  useEffect(() => {
+    if (!feedback) return
+    const timer = window.setTimeout(() => setFeedback(''), 4000)
+    return () => window.clearTimeout(timer)
+  }, [feedback])
+
+  const term = normalize(filters.keyword.trim().replace(/^#/, ''))
+  const filtered = rows.filter(row => (
+    (!filters.status || row.status === filters.status) &&
+    (!filters.category || row.category === filters.category) &&
+    (!filters.neighborhood || row.neighborhood === filters.neighborhood) &&
+    (!term || normalize([row.title, row.description, row.category, row.neighborhood, trackingCode(row.id)].join(' ')).includes(term))
+  ))
+  if (sort === 'votes') filtered.sort((a, b) => b.upvotes - a.upvotes)
+  if (sort === 'oldest') filtered.reverse()
+
+  const group = rows.filter(row => ids.includes(row.id))
+  const selected = group.find(row => row.id === selectedId)
+  const located = filtered.filter(hasLocation)
+  function open(next: string[]) {
+    setIds(next)
+    setSelectedId(next[0] ?? '')
+  }
+
+  return (
+    <div className="admin">
+      <aside className="admin-nav">
+        <div className="admin-brand">
+          <img src="/favicon.svg" width="42" alt="" />
+          <strong>Manavgat<small>Belediye Yönetim Paneli</small></strong>
+        </div>
+        <nav aria-label="Yönetim">
+          <button aria-pressed={!mapView} onClick={() => setMapView(false)}><ClipboardList size={19} /> Vatandaş Bildirimleri</button>
+          <button aria-pressed={mapView} onClick={() => setMapView(true)}><Map size={19} /> Harita Görünümü</button>
+          <AdminLogout />
+        </nav>
+        <Link to="/"><ArrowLeft size={18} /> Vatandaş Uygulamasına Dön</Link>
+      </aside>
+      <main className="admin-main">
+        <header className="mb-6 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="mb-1 text-xs font-bold tracking-wider text-slate-500">MANAVGAT BELEDİYESİ</p>
+            <h1 className="text-2xl font-extrabold tracking-tight lg:text-3xl">{mapView ? 'Harita Görünümü' : 'Vatandaş Bildirimleri'}</h1>
+          </div>
+          <span className={`connection ${live && !failed ? 'connected' : ''}`}>
+            <span className="size-2 rounded-full bg-current" />
+            {failed ? 'Bağlantı hatası' : live ? 'Canlı' : 'Bağlanıyor…'}
+          </span>
+        </header>
+        <Summary rows={reports} />
+        {failed && <div role="alert" className="error-box my-4">
+          Bildirimler alınamadı. <button className="font-bold underline" onClick={retry}>Tekrar dene</button>
+        </div>}
+        <section className="work-area">
+          <div className="flex flex-wrap items-center justify-between gap-3 px-5 pt-5">
+            <h2 className="flex items-center gap-2 font-extrabold">
+              {mapView ? <MapPin size={19} /> : <ListFilter size={19} />}
+              {mapView ? 'Konumlu bildirimler' : 'Bildirim listesi'}
+              <span className="rounded-lg bg-slate-100 px-2 py-0.5 text-xs">{mapView ? located.length : filtered.length}</span>
+            </h2>
+            {!mapView && <label className="flex items-center gap-1.5 text-sm font-bold text-slate-600">
+              <ArrowDownWideNarrow size={17} />
+              <select aria-label="Sıralama" value={sort} onChange={event => setSort(event.target.value)}>
+                <option value="latest">En yeni</option>
+                <option value="oldest">En eski</option>
+                <option value="votes">En çok desteklenen</option>
+              </select>
+            </label>}
+          </div>
+          <div className="admin-filters">
+            <label><Search size={17} /><input aria-label="Bildirim ara" type="search" placeholder="Başlık, açıklama veya takip kodu"
+              value={filters.keyword} onChange={e => setFilters({ ...filters, keyword: e.target.value })} /></label>
+            {([
+              ['status', 'Tüm durumlar', statuses],
+              ['category', 'Tüm kategoriler', options(rows, 'category')],
+              ['neighborhood', 'Tüm mahalleler', options(rows, 'neighborhood')],
+            ] as const).map(([key, label, values]) => (
+              <select key={key} aria-label={label} value={filters[key]} onChange={e => setFilters({ ...filters, [key]: e.target.value })}>
+                <option value="">{label}</option>
+                {values.map(value => <option key={value}>{value}</option>)}
+              </select>
+            ))}
+            {Object.values(filters).some(Boolean) && <button className="flex items-center gap-1 text-xs font-bold text-slate-600" onClick={() => setFilters(initial)}>
+              <X size={14} />Temizle
+            </button>}
+          </div>
+          {mapView ? (
+            <>
+              <div className="relative h-[max(430px,55vh)]">
+                <ReportMap reports={located} onSelect={open} admin />
+                {!located.length && reports && <p className="map-note">Bu seçimde konumlu bildirim bulunmuyor.</p>}
+              </div>
+              <div className="flex flex-wrap gap-4 p-4 text-xs font-bold">
+                {statuses.map(status => <span key={status} className="flex items-center gap-1.5">
+                  <span className="size-2.5 rounded-full" style={{ background: statusColors[status] }} />{status}
+                </span>)}
+              </div>
+            </>
+          ) : (
+            <>
+              <ReportTable rows={filtered} onOpen={id => open([id])} />
+              {!failed && !filtered.length && <p role="status" className="p-10 text-center text-sm text-slate-600">
+                {reports ? 'Gösterilecek bildirim bulunamadı.' : 'Bildirimler yükleniyor…'}
+              </p>}
+            </>
+          )}
+        </section>
+        {selected && <ReportDrawer key={selected.id} report={selected} group={group} choose={setSelectedId} close={() => open([])}
+          onSaved={changes => {
+            updateReport(selected.id, changes)
+            setFeedback(changes ? 'Bildirim güncellendi.' : 'Kayıt silindi.')
+            open([])
+          }} />}
+        {feedback && <p className="fixed right-5 bottom-5 z-20 rounded-xl bg-slate-900 px-5 py-4 text-sm font-bold text-white shadow-xl" role="status">{feedback}</p>}
+      </main>
+    </div>
+  )
+}
