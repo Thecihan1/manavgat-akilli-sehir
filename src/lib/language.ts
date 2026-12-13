@@ -7,7 +7,7 @@ export type Language = typeof languages[number]
 const messages = {
   brand: ['Akıllı Şehir', 'Smart City', 'Smart City', 'Умный город'],
   language: ['Dil seçimi', 'Language', 'Sprache', 'Язык'],
-  admin: ['Admin Demo', 'Admin Demo', 'Admin-Demo', 'Панель демо'],
+  staffLogin: ['Belediye Personel Girişi', 'Municipal staff sign-in', 'Anmeldung für Stadtpersonal', 'Вход для сотрудников муниципалитета'],
   home: ['Ana Sayfa', 'Home', 'Startseite', 'Главная'],
   map: ['Harita', 'Map', 'Karte', 'Карта'],
   quickReport: ['Hızlı Bildir', 'Report', 'Melden', 'Сообщить'],

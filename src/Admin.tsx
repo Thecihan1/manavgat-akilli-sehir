@@ -124,9 +124,11 @@ function Dashboard() {
         <nav aria-label="Yönetim">
           <button aria-pressed={!mapView} onClick={() => setMapView(false)}><ClipboardList size={19} /> Vatandaş Bildirimleri</button>
           <button aria-pressed={mapView} onClick={() => setMapView(true)}><Map size={19} /> Harita Görünümü</button>
-          <AdminLogout />
         </nav>
-        <Link to="/"><ArrowLeft size={18} /> Vatandaş Uygulamasına Dön</Link>
+        <div className="admin-nav-footer">
+          <Link to="/"><ArrowLeft size={18} /> Vatandaş Uygulamasına Dön</Link>
+          <AdminLogout />
+        </div>
       </aside>
       <main className="admin-main">
         <header className="mb-6 flex flex-wrap items-center justify-between gap-3">

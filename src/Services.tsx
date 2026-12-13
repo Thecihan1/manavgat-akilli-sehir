@@ -41,6 +41,11 @@ export default function Services() {
           </ul>
         </section>
       ))}
+      <footer className="py-3 text-center">
+        <Link to="/admin" className="inline-flex min-h-10 items-center px-3 text-xs font-semibold text-slate-600 underline-offset-4 hover:underline">
+          {t('staffLogin')}
+        </Link>
+      </footer>
     </div>
   )
 }

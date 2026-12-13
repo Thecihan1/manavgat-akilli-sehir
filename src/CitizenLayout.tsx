@@ -31,7 +31,6 @@ function Header() {
             {languages.map(code => <option key={code}>{code}</option>)}
           </select>
         </label>
-        <Link className="admin-button" to="/admin">{t('admin')}</Link>
       </div>
     </header>
   )

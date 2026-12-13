@@ -1,60 +1,153 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { LogOut } from 'lucide-react'
+import { Landmark, LogOut } from 'lucide-react'
+import type { Session } from '@supabase/supabase-js'
 import { supabase } from './lib/supabase'
 
-const requireAdmin = import.meta.env.VITE_ADMIN_AUTH_REQUIRED === 'true'
-
 export function AdminLogout() {
-  if (!requireAdmin) return null
-  return <button onClick={() => supabase.auth.signOut({ scope: 'local' })}><LogOut size={18} />Çıkış yap</button>
-}
-
-export default function AdminAccess({ children }: { children: ReactNode }) {
-  const [allowed, setAllowed] = useState(!requireAdmin)
-  const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState(false)
 
-  useEffect(() => {
-    if (!requireAdmin) return
-    const { data } = supabase.auth.onAuthStateChange((_, session) => {
-      setAllowed(session?.user.app_metadata.role === 'municipal_admin')
-    })
-    return () => data.subscription.unsubscribe()
-  }, [])
-
-  async function login(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const values = new FormData(event.currentTarget)
+  async function logout() {
     setBusy(true)
-    setError('')
+    setFailed(false)
     try {
-      const { data, error } = await supabase.auth.signInWithPassword({
-        email: String(values.get('email')).trim(), password: String(values.get('password')),
-      })
-      if (error || data.user?.app_metadata.role !== 'municipal_admin') {
-        if (data.session) await supabase.auth.signOut({ scope: 'local' })
-        setError('Yönetici oturumu açılamadı. Bilgilerinizi ve yetkinizi kontrol edin.')
-      }
+      const { error } = await supabase.auth.signOut({ scope: 'local' })
+      if (error) setFailed(true)
     } catch {
-      setError('Oturum açılamadı. Bağlantınızı kontrol edin.')
+      setFailed(true)
     } finally {
       setBusy(false)
     }
   }
 
-  if (allowed) return children
+  return (
+    <>
+      <button type="button" disabled={busy} onClick={logout}>
+        <LogOut size={18} />{busy ? 'Çıkış yapılıyor…' : 'Çıkış Yap'}
+      </button>
+      {failed && <p role="alert" className="px-3 text-xs text-red-200">Çıkış yapılamadı. Tekrar deneyin.</p>}
+    </>
+  )
+}
+
+type Access = 'checking' | 'signed-out' | 'staff' | 'unavailable'
+
+export default function AdminAccess({ children }: { children: ReactNode }) {
+  const [access, setAccess] = useState<Access>('checking')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    let generation = 0
+    let verifiedToken: string | undefined
+    let timer: number | undefined
+
+    function check(session: Session | null) {
+      if (!active) return
+      if (session && verifiedToken === session.access_token) return
+
+      const request = ++generation
+      window.clearTimeout(timer)
+      verifiedToken = undefined
+      if (!session) {
+        setAccess('signed-out')
+        return
+      }
+
+      setAccess('checking')
+      // Run the Auth request after the auth-state callback has returned.
+      timer = window.setTimeout(async () => {
+        try {
+          const { data, error } = await supabase.auth.getUser(session.access_token)
+          if (!active || request !== generation) return
+          if (error) {
+            setAccess('unavailable')
+            return
+          }
+          if (data.user?.app_metadata.role !== 'municipal_admin') {
+            setError('Bu hesabın belediye yönetim paneline erişim yetkisi yok.')
+            const { error: signOutError } = await supabase.auth.signOut({ scope: 'local' })
+            if (active && request === generation) {
+              setAccess(signOutError ? 'unavailable' : 'signed-out')
+            }
+            return
+          }
+          verifiedToken = session.access_token
+          setAccess('staff')
+        } catch {
+          if (active && request === generation) setAccess('unavailable')
+        }
+      }, 0)
+    }
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event !== 'INITIAL_SESSION') check(session)
+    })
+    const initialGeneration = generation
+    void supabase.auth.getSession().then(({ data, error }) => {
+      if (!active || generation !== initialGeneration) return
+      if (error) setAccess('unavailable')
+      else check(data.session)
+    }).catch(() => {
+      if (active && generation === initialGeneration) setAccess('unavailable')
+    })
+
+    return () => {
+      active = false
+      window.clearTimeout(timer)
+      subscription.unsubscribe()
+    }
+  }, [])
+
+  async function login(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (busy) return
+    const values = new FormData(event.currentTarget)
+    setBusy(true)
+    setError('')
+    try {
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: String(values.get('email')).trim(),
+        password: String(values.get('password')),
+      })
+      if (error || !data.session) setError('Giriş yapılamadı. E-posta ve şifrenizi kontrol edin.')
+    } catch {
+      setError('Giriş yapılamadı. Bağlantınızı kontrol edin.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (access === 'staff') return children
+
   return (
     <main className="grid min-h-dvh place-items-center bg-slate-100 p-5">
-      <form className="panel grid w-full max-w-sm gap-4 p-7" onSubmit={login}>
-        <img src="/favicon.svg" width="44" alt="" />
-        <h1 className="text-xl font-extrabold">Belediye Yönetim Paneli</h1>
-        <label><span className="field-title">E-posta</span><input className="field" name="email" type="email" autoComplete="username" required /></label>
-        <label><span className="field-title">Parola</span><input className="field" name="password" type="password" autoComplete="current-password" required /></label>
-        {error && <p className="error-box" role="alert">{error}</p>}
-        <button className="primary-button" disabled={busy}>Giriş yap</button>
+      <section className="panel grid w-full max-w-sm gap-4 p-7" aria-labelledby="staff-title">
+        <div className="flex items-center gap-3">
+          <img src="/icon.svg" width="44" height="44" alt="" />
+          <div>
+            <p className="text-xs font-bold text-slate-600">Manavgat Belediyesi</p>
+            <h1 id="staff-title" className="text-lg font-extrabold">Belediye Personel Girişi</h1>
+          </div>
+        </div>
+        {access === 'checking' ? (
+          <p role="status" className="text-sm text-slate-600">Oturum doğrulanıyor…</p>
+        ) : (
+          <form onSubmit={login} className="grid gap-4">
+            <label><span className="field-title">E-posta</span><input className="field" name="email" type="email" autoComplete="username" required /></label>
+            <label><span className="field-title">Şifre</span><input className="field" name="password" type="password" autoComplete="current-password" required /></label>
+            {(error || access === 'unavailable') && (
+              <p className="error-box" role="alert">{error || 'Oturum doğrulanamadı. Tekrar giriş yapın.'}</p>
+            )}
+            <button type="submit" className="primary-button" disabled={busy}>
+              <Landmark size={17} />{busy ? 'Giriş yapılıyor…' : 'Giriş Yap'}
+            </button>
+          </form>
+        )}
         <Link to="/" className="text-center text-sm font-bold text-emerald-700">Vatandaş Uygulamasına Dön</Link>
-      </form>
+      </section>
     </main>
   )
 }

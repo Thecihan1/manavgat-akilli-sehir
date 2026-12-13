@@ -1,18 +1,15 @@
-# Manavgat bildirimleri
+# Manavgat Supabase erişimi
 
-## Mevcut demo
+## Canlı geçiş
 
-`public.reports` üzerindeki Realtime yayını ve `public.upvote_report(uuid)` işlevi canlı projede etkinleştirildi. Karşılığı `demo_realtime.sql` içinde yer alır. Dinlenen sütunlar `id`, `status`, `upvotes` ve `resolved_image_url` alanlarıdır. Uygulama değişiklik bildirimi geldiğinde güncel kayıtları yeniden okur. Harita için koordinatlar herkese açık gönderilir.
+`20261214_admin_rls.sql` mevcut `reports` tablosu için RLS kurallarını yeniler. Daha önce kurulmamışsa `report_support` tablosunu ve `change_report_support` işlevini de kurar. Kurulum, bu projenin mevcut Supabase Auth, Realtime, anket ve `bildirimler` deposu yapılandırmasını kullanır.
 
-Mevcut proje RLS kapalı, anonim erişimli bir demodur. Yönetim paneli kimlik doğrulaması istemeden çalışır. Bu durumda API üzerinden de bildirimler değiştirilebilir veya silinebilir. Gerçek vatandaş verisi toplamadan ve uygulamayı dış erişime açmadan önce aşağıdaki yetkilendirmeyi yapılandırın.
+1. Yetki verilecek mevcut Supabase Auth kullanıcısını doğrulayın. Yalnızca belediye personeli için, güvenilir bir yönetim kanalından `app_metadata.role` alanını `municipal_admin` yapın. Diğer uygulama meta verilerini koruyun. Rol değişikliğinden sonra personel yeniden giriş yapmalı.
+2. Canlı Supabase projesinde `supabase/migrations/20261214_admin_rls.sql` dosyasını uygulayın. Migration, `public.reports` üzerindeki eski politikaları ve vatandaş rollerinin doğrudan güncelleme izinlerini değiştirir.
+3. Uygulamayı yayımlayın. `/admin` her ortamda rol doğrulaması yapar. Tarayıcıya yalnızca Supabase URL’si ve yayımlanabilir istemci anahtarı verilir.
 
-## Yönetici erişimi
+Anonim kullanıcılar herkese açık bildirim alanlarını okuyabilir ve başlangıç durumunda yeni kayıt açabilir. Destek güncellemeleri, aynı tarayıcı için aynı işlemi ikinci kez saymayan `change_report_support` işlevinden geçer. Anket oylaması ve mevcut Storage kuralları kendi yapılandırmalarıyla çalışır. Açıklama okumak, durum ve çözüm fotoğrafını güncellemek ve bildirim silmek için personel rolü gerekir.
 
-1. Supabase Auth içinde yönetim için ayrılmış hesabın sunucu tarafından yönetilen `app_metadata.role` değerini `municipal_admin` olarak ayarlayın. Yetki kullanıcı tarafından düzenlenebilir profil verisine bağlı değildir.
-2. Mevcut Manavgat şemasına `migrations/202612130001_report_access.sql` dosyasını bir kez uygulayın. Bu dosya, mevcut demo tablosunu ve `bildirimler` deposunu varsayar. Farklı bir projenin kullanılacağı durumda SQL içindeki fotoğraf adreslerini ve diğer RLS kurallarını inceleyin.
-3. `.env` içinde `VITE_ADMIN_AUTH_REQUIRED=true` ayarlayarak uygulamayı yeniden derleyin. Bu seçenek yönetici giriş ekranını etkinleştirir. API yetkilerini SQL kuralları sınırlar. Tarayıcıda yalnızca `VITE_SUPABASE_URL` ve `VITE_SUPABASE_ANON_KEY` kullanılır.
-4. `supabase/tests/reports.sql` dosyası yetkilendirilmiş düzen için ekleme, okuma, oy, durum, çözüm fotoğrafı ve silme testlerini içerir. Geçici satırlarla çalışır ve işlem sonunda geri alır.
+Eski demo sayacı katkıları tarayıcı bazında kaydetmediğinden, o dönemde verilen destekler toplamda görünmeye devam eder. Yeni destekler tarayıcı bazında eklenip geri çekilebilir.
 
-RLS kuralları uygulandığında anonim vatandaş kart verilerini ve bildirimin harita noktasını okuyabilir, bildirim ekleyebilir ve her işlev çağrısında bir oy verebilir. Açıklama okuma, durum değiştirme, çözüm fotoğrafı bağlama ve silme işlemleri yönetici rolüne ayrılır. Herkese açık fotoğraflar `bildirimler` deposundadır. Kayıt silme yalnızca tablo satırını siler.
-
-`demo_realtime.sql` yalnızca demo kurulumuna aittir. Yetkilendirme kurallarından sonra yeniden çalıştırmayın.
+`demo_realtime.sql` önceki demo kurulumu içindir. Canlı geçiş için yukarıdaki migration kullanılır.

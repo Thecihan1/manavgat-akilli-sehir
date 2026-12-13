@@ -80,23 +80,8 @@ export async function changeReportSupport(id: string, browserId: string, support
   const { data, error } = await supabase.rpc('change_report_support', {
     target_report_id: id, voter_browser_id: browserId, supported,
   })
-  if (!error && typeof data === 'number') return data
-  if (error?.code !== 'PGRST202') throw error ?? new Error('Missing support counter')
-
-  // The original demo grants update access. Compare and swap so concurrent votes are not overwritten.
-  for (let tries = 0; tries < 6; tries++) {
-    const { data: row, error: readError } = await supabase.from('reports')
-      .select('upvotes').eq('id', id).single<{ upvotes: number | null }>()
-    if (readError) throw readError
-    const votes = Math.max(0, (row.upvotes ?? 0) + (supported ? 1 : -1))
-    const update = supabase.from('reports').update({ upvotes: votes }).eq('id', id)
-    if (row.upvotes === null) update.is('upvotes', null)
-    else update.eq('upvotes', row.upvotes)
-    const { data: updated, error: updateError } = await update.select('upvotes').maybeSingle()
-    if (updateError) throw updateError
-    if (updated) return updated.upvotes as number
-  }
-  throw new Error('Support counter changed concurrently')
+  if (error || typeof data !== 'number') throw error ?? new Error('Missing support counter')
+  return data
 }
 
 export async function saveResolution(report: Report, status: Report['status'], photoUrl?: string) {

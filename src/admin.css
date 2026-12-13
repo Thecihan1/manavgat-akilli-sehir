@@ -27,7 +27,8 @@
 }
 .admin-nav button:hover, .admin-nav a:hover { background: #ffffff10; }
 .admin-nav button[aria-pressed=true] { background: #008462; color: white; }
-.admin-nav a { margin-top: auto; font-size: 12px; }
+.admin-nav-footer { margin-top: auto; display: grid; }
+.admin-nav-footer :is(a, button) { font-size: 12px; }
 .admin-main { width: 100%; min-width: 0; max-width: 1700px; margin-inline: auto; padding: clamp(20px, 3vw, 48px); }
 .connection { display: flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 800; color: #9a5705; background: #fef3cd; padding: 7px 14px; border-radius: 24px; }
 .connected { background: #dcf7ed; color: #007457; }
