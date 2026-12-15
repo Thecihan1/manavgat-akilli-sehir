@@ -5,6 +5,7 @@ import { ArrowLeft, Camera, Check, CheckCircle2, Send, X } from 'lucide-react'
 import type { LatLngTuple } from 'leaflet'
 import { neighborhoodCenters, neighborhoods, reportKinds } from './city'
 import { submitReport, trackingCode, uploadPhoto } from './lib/reports'
+import { useReportPhoto } from './lib/useReportPhoto'
 import LocationPicker from './LocationPicker'
 
 type Kind = typeof reportKinds[number]
@@ -30,18 +31,13 @@ function Confirmation({ id }: { id: string }) {
 
 function Form({ kind }: { kind: Kind }) {
   const { copy } = useLanguage()
-  const [photo, setPhoto] = useState<File | null>(null)
-  const [preview, setPreview] = useState('')
+  const { photo, preview, preparing, failed, select } = useReportPhoto()
   const [position, setPosition] = useState<LatLngTuple | null>(null)
   const [neighborhoodCenter, setNeighborhoodCenter] = useState<LatLngTuple | null>(null)
   const [sending, setSending] = useState(false)
   const [error, setError] = useState('')
   const [id, setId] = useState('')
   const uploaded = useRef<string | null>(null)
-
-  useEffect(() => () => {
-    if (preview) URL.revokeObjectURL(preview)
-  }, [preview])
 
   function choosePhoto(file: File | null) {
     setError('')
@@ -50,13 +46,12 @@ function Form({ kind }: { kind: Kind }) {
       return
     }
     uploaded.current = null
-    setPreview(file ? URL.createObjectURL(file) : '')
-    setPhoto(file)
+    select(file)
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (sending) return
+    if (sending || preparing || failed) return
     const fields = new FormData(event.currentTarget)
     const value = (key: string) => String(fields.get(key) ?? '').trim()
     if (!value('title') || !value('description')) {
@@ -77,8 +72,7 @@ function Form({ kind }: { kind: Kind }) {
         lat: position[0], lng: position[1], image_url: uploaded.current,
       })
       setId(reportId)
-      setPhoto(null)
-      setPreview('')
+      select(null)
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Bildirim gönderilemedi. Lütfen tekrar deneyin.')
     } finally {
@@ -132,21 +126,28 @@ function Form({ kind }: { kind: Kind }) {
           <div className="panel grid gap-5 p-4">
             <div>
               <h2 className="field-title">{copy("Fotoğraf")} <span className="font-medium text-slate-500">{copy("(isteğe bağlı)")}</span></h2>
-              {photo && preview ? (
+              {preview ? (
                 <div className="relative">
                   <img src={preview} alt={copy("Bildirim fotoğrafı önizlemesi")} className="max-h-60 w-full rounded-xl object-contain bg-slate-100" />
                   <button className="absolute top-2 right-2 rounded-full bg-white p-2 shadow" type="button"
                     aria-label={copy("Fotoğrafı kaldır")} onClick={() => choosePhoto(null)}><X size={20} /></button>
                 </div>
               ) : (
-                <label className="photo-upload">
-                  <Camera size={22} /> {copy("Fotoğraf çek veya seç")}
-                  <input className="sr-only" type="file" accept="image/*" onChange={event => {
-                    const file = event.target.files?.[0]
-                    if (file) choosePhoto(file)
-                    event.target.value = ''
-                  }} />
-                </label>
+                <div className="grid gap-2">
+                  <label className="photo-upload">
+                    <Camera size={22} /> {copy("Fotoğraf çek veya seç")}
+                    <input className="sr-only" type="file" accept="image/*" disabled={preparing} onChange={event => {
+                      const file = event.target.files?.[0]
+                      if (file) choosePhoto(file)
+                      event.target.value = ''
+                    }} />
+                  </label>
+                  {preparing && <p className="text-sm text-slate-600" role="status">{copy("Fotoğraf hazırlanıyor…")}</p>}
+                  {failed && <>
+                    <p className="error-box" role="alert">{copy("Fotoğraf hazırlanamadı. JPG veya PNG biçiminde başka bir fotoğraf seçin.")}</p>
+                    <button type="button" className="justify-self-start text-sm font-bold text-emerald-700" onClick={() => choosePhoto(null)}>{copy("Fotoğrafı kaldır")}</button>
+                  </>}
+                </div>
               )}
             </div>
             <LocationPicker position={position} neighborhoodCenter={neighborhoodCenter}
@@ -156,7 +157,7 @@ function Form({ kind }: { kind: Kind }) {
             {copy("Başlık, kategori, mahalle, seçtiğiniz harita noktası ve fotoğraf herkese açıktır. Kişisel bilgi paylaşmayın.")}
           </p>
           {error && <p role="alert" className="error-box">{copy(error)}</p>}
-          <button className="primary-button" type="submit" disabled={sending}>
+          <button className="primary-button" type="submit" disabled={sending || preparing || failed}>
             <Send size={18} /> {copy(sending ? 'Gönderiliyor…' : 'Bildirimi Gönder')}
           </button>
         </fieldset>

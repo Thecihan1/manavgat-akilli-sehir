@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Camera, Check, MapPin, ThumbsUp, Trash2, X } from 'lucide-react'
 import { date, deleteReport, saveResolution, statuses, trackingCode, uploadPhoto, type Report } from './lib/reports'
+import { useReportPhoto } from './lib/useReportPhoto'
 import { GroupPicker, MiniMap } from './ReportMap'
 import { ReportPhotos, StatusBadge } from './ReportParts'
 import { reportKinds } from './city'
@@ -14,8 +15,7 @@ export default function ReportDrawer({ report, group, choose, close, onSaved }: 
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [draft, setDraft] = useState<Report['status'] | null>(null)
-  const [photo, setPhoto] = useState<File | null>(null)
-  const [preview, setPreview] = useState('')
+  const { photo, preview, preparing, failed, select } = useReportPhoto()
   const uploaded = useRef<string | undefined>(undefined)
   const [confirm, setConfirm] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -28,10 +28,6 @@ export default function ReportDrawer({ report, group, choose, close, onSaved }: 
     return () => element.close()
   }, [])
 
-  useEffect(() => () => {
-    if (preview) URL.revokeObjectURL(preview)
-  }, [preview])
-
   function selectPhoto(file: File | null) {
     setError('')
     if (file && (!file.type.startsWith('image/') || file.type === 'image/svg+xml')) {
@@ -39,12 +35,11 @@ export default function ReportDrawer({ report, group, choose, close, onSaved }: 
       return
     }
     uploaded.current = undefined
-    setPhoto(file)
-    setPreview(file ? URL.createObjectURL(file) : '')
+    select(file)
   }
 
   async function apply(remove: boolean) {
-    if (busy) return
+    if (busy || (!remove && (preparing || failed))) return
     setBusy(true)
     setError('')
     try {
@@ -104,13 +99,18 @@ export default function ReportDrawer({ report, group, choose, close, onSaved }: 
           ) : (
             <label className="photo-upload">
               <Camera size={20} />Çözüm Fotoğrafı Yükle
-              <input type="file" className="sr-only" accept="image/*" onChange={event => {
+              <input type="file" className="sr-only" accept="image/*" disabled={preparing} onChange={event => {
                 const file = event.target.files?.[0]
                 if (file) selectPhoto(file)
                 event.target.value = ''
               }} />
             </label>
           )}
+          {preparing && <p className="text-sm text-slate-600" role="status">Fotoğraf hazırlanıyor…</p>}
+          {failed && <>
+            <p className="error-box" role="alert">Fotoğraf hazırlanamadı. JPG veya PNG biçiminde başka bir fotoğraf seçin.</p>
+            <button type="button" className="text-sm font-bold text-emerald-700" onClick={() => selectPhoto(null)}>Fotoğrafı kaldır</button>
+          </>}
           {confirm ? (
             <div className="rounded-xl bg-red-50 p-4 text-sm text-red-900" role="alert">
               <p className="font-bold">#{trackingCode(report.id)} kodlu kayıt kalıcı olarak silinsin mi?</p>
@@ -122,7 +122,7 @@ export default function ReportDrawer({ report, group, choose, close, onSaved }: 
             </div>
           ) : (
             <>
-              <button className="primary-button" onClick={() => apply(false)} disabled={!photo && status === report.status}>
+              <button className="primary-button" onClick={() => apply(false)} disabled={preparing || failed || (!photo && status === report.status)}>
                 <Check size={18} />{busy ? 'Kaydediliyor…' : 'Değişiklikleri Kaydet'}
               </button>
               <button className="mx-auto flex items-center gap-2 p-2 text-sm font-bold text-red-700" onClick={() => setConfirm(true)}>

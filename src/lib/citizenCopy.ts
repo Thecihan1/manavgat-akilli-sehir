@@ -32,6 +32,8 @@ export const citizenCopy: Readonly<Record<string, readonly [string, string, stri
   "Manavgat Mahallesi": ["Manavgat neighbourhood", "Stadtteil in Manavgat", "Район Манавгата"],
   "Mahalle seçin": ["Select a neighbourhood", "Stadtteil auswählen", "Выберите район"],
   "Fotoğraf": ["Photo", "Foto", "Фото"],
+  "Fotoğraf hazırlanıyor…": ["Preparing photo…", "Foto wird vorbereitet…", "Подготовка фотографии…"],
+  "Fotoğraf hazırlanamadı. JPG veya PNG biçiminde başka bir fotoğraf seçin.": ["The photo could not be prepared. Choose another photo in JPG or PNG format.", "Das Foto konnte nicht verarbeitet werden. Wählen Sie ein anderes Foto im JPG- oder PNG-Format.", "Не удалось обработать фотографию. Выберите другую фотографию в формате JPG или PNG."],
   "(isteğe bağlı)": ["(optional)", "(optional)", "(необязательно)"],
   "Bildirim fotoğrafı önizlemesi": ["Report photo preview", "Vorschau des Meldefotos", "Предпросмотр фотографии обращения"],
   "Fotoğrafı kaldır": ["Remove photo", "Foto entfernen", "Удалить фото"],

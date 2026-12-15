@@ -7,6 +7,7 @@ import { useReports } from './lib/useReports'
 import { normalize } from './lib/text'
 import { trackingCode } from './lib/reports'
 import { ReportPhotos, StatusBadge } from './ReportParts'
+import MarineConditions from './MarineConditions'
 import {
   associations, contacts, destinations, emergencySource, halkMasa, municipalityContacts, municipalitySite,
   pharmacies, pharmacyAreas, pharmacyRoster, wasteCenter, wasteSchedule,
@@ -154,19 +155,24 @@ function ReportFeed({ animals }: { animals: boolean }) {
 
 function Tourism() {
   const { copy } = useLanguage()
-  return destinations.map(place => (
-    <article key={place.name} className="panel overflow-hidden">
-      {place.image && <img src={place.image} alt="" loading="lazy" className="h-37 w-full object-cover" />}
-      <div className="grid gap-2 p-4">
-        <h2 className="text-sm font-extrabold">{copy(place.name)}</h2>
-        <p className="text-sm text-slate-700">{copy(place.description)}</p>
-        <ul className="flex flex-wrap gap-1.5">
-          {place.tags.map(tag => <li className="rounded-full bg-emerald-50 px-2 py-1 text-xs font-bold text-emerald-900" key={tag}>{copy(tag)}</li>)}
-        </ul>
-        <div className="flex flex-wrap gap-2"><MapLink place={place.name} />{place.source && <External to={place.source}>{copy("Ziyaret Bilgisi")}</External>}</div>
-      </div>
-    </article>
-  ))
+  return (
+    <>
+      <MarineConditions />
+      {destinations.map(place => (
+        <article key={place.name} className="panel overflow-hidden">
+          {place.image && <img src={place.image} alt="" loading="lazy" className="h-37 w-full object-cover" />}
+          <div className="grid gap-2 p-4">
+            <h2 className="text-sm font-extrabold">{copy(place.name)}</h2>
+            <p className="text-sm text-slate-700">{copy(place.description)}</p>
+            <ul className="flex flex-wrap gap-1.5">
+              {place.tags.map(tag => <li className="rounded-full bg-emerald-50 px-2 py-1 text-xs font-bold text-emerald-900" key={tag}>{copy(tag)}</li>)}
+            </ul>
+            <div className="flex flex-wrap gap-2"><MapLink place={place.name} />{place.source && <External to={place.source}>{copy("Ziyaret Bilgisi")}</External>}</div>
+          </div>
+        </article>
+      ))}
+    </>
+  )
 }
 
 const activityTabs = ['Etkinlikler', 'Kütüphane', 'Spor', 'Eğitim'] as const

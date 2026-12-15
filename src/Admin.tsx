@@ -2,9 +2,10 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   ArrowDownWideNarrow, ArrowLeft, CheckCircle2, ChevronRight, ClipboardList, Clock3,
-  HardHat, Image as ImageIcon, ListFilter, Map, MapPin, Search, ThumbsUp, X,
+  Download, HardHat, Image as ImageIcon, ListFilter, Map as MapIcon, MapPin, Search, ThumbsUp, X,
 } from 'lucide-react'
 import { date, normalize, statuses, trackingCode, type Report } from './lib/reports'
+import { downloadReportCsv } from './lib/reportCsv'
 import { useReports } from './lib/useReports'
 import { StatusBadge } from './ReportParts'
 import { ReportMap } from './ReportMap'
@@ -32,6 +33,51 @@ function Summary({ rows }: { rows: Report[] | null }) {
           <dl><dt>{label}</dt><dd>{rows ? count : '—'}</dd></dl>
         </div>
       ))}
+    </section>
+  )
+}
+
+function Distribution({ rows }: { rows: Report[] | null }) {
+  const counts = (key: 'neighborhood' | 'category', missing: string) => {
+    const totals = new Map<string, number>()
+    for (const row of rows ?? []) {
+      const label = row[key]?.trim() || missing
+      totals.set(label, (totals.get(label) ?? 0) + 1)
+    }
+    return [...totals].sort(([labelA, a], [labelB, b]) => b - a || labelA.localeCompare(labelB, 'tr'))
+  }
+  const cards = [
+    { title: 'En Çok Bildirim Gelen Mahalleler (İlk 5)', items: counts('neighborhood', 'Mahalle belirtilmedi').slice(0, 5), color: 'bg-leaf' },
+    { title: 'Kategori Dağılımı', items: counts('category', 'Kategori belirtilmedi'), color: 'bg-sea' },
+  ]
+  const total = rows?.length ?? 0
+  const number = new Intl.NumberFormat('tr-TR')
+
+  return (
+    <section className="mb-6" aria-labelledby="distribution-title">
+      <h2 id="distribution-title" className="mb-2 text-sm font-extrabold">Özet Dağılım</h2>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {cards.map(({ title, items, color }) => (
+          <section key={title} className="panel min-w-0 p-4">
+            <h3 className="mb-3 text-sm font-extrabold">{title}</h3>
+            {items.length ? (
+              <ul className="max-h-44 space-y-2.5 overflow-y-auto">
+                {items.map(([label, count]) => (
+                  <li key={label}>
+                    <div className="mb-1 flex items-baseline justify-between gap-3 text-xs">
+                      <span className="font-semibold text-slate-700 wrap-anywhere">{label}</span>
+                      <span className="shrink-0 font-bold tabular-nums">{number.format(count)}</span>
+                    </div>
+                    <div className="h-1.5 overflow-hidden rounded-full bg-slate-100" aria-hidden="true">
+                      <div className={`h-full rounded-full ${color}`} style={{ width: `${count / total * 100}%` }} />
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="text-xs text-slate-600">{rows ? 'Henüz bildirim yok.' : '—'}</p>}
+          </section>
+        ))}
+      </div>
     </section>
   )
 }
@@ -123,7 +169,7 @@ function Dashboard() {
         </div>
         <nav aria-label="Yönetim">
           <button aria-pressed={!mapView} onClick={() => setMapView(false)}><ClipboardList size={19} /> Vatandaş Bildirimleri</button>
-          <button aria-pressed={mapView} onClick={() => setMapView(true)}><Map size={19} /> Harita Görünümü</button>
+          <button aria-pressed={mapView} onClick={() => setMapView(true)}><MapIcon size={19} /> Harita Görünümü</button>
         </nav>
         <div className="admin-nav-footer">
           <Link to="/"><ArrowLeft size={18} /> Vatandaş Uygulamasına Dön</Link>
@@ -142,6 +188,7 @@ function Dashboard() {
           </span>
         </header>
         <Summary rows={reports} />
+        <Distribution rows={reports} />
         {failed && <div role="alert" className="error-box my-4">
           Bildirimler alınamadı. <button className="font-bold underline" onClick={retry}>Tekrar dene</button>
         </div>}
@@ -152,14 +199,22 @@ function Dashboard() {
               {mapView ? 'Konumlu bildirimler' : 'Bildirim listesi'}
               <span className="rounded-lg bg-slate-100 px-2 py-0.5 text-xs">{mapView ? located.length : filtered.length}</span>
             </h2>
-            {!mapView && <label className="flex items-center gap-1.5 text-sm font-bold text-slate-600">
-              <ArrowDownWideNarrow size={17} />
-              <select aria-label="Sıralama" value={sort} onChange={event => setSort(event.target.value)}>
-                <option value="latest">En yeni</option>
-                <option value="oldest">En eski</option>
-                <option value="votes">En çok desteklenen</option>
-              </select>
-            </label>}
+            {!mapView && (
+              <div className="flex flex-wrap items-center gap-3">
+                <label className="flex items-center gap-1.5 text-sm font-bold text-slate-600">
+                  <ArrowDownWideNarrow size={17} />
+                  <select aria-label="Sıralama" value={sort} onChange={event => setSort(event.target.value)}>
+                    <option value="latest">En yeni</option>
+                    <option value="oldest">En eski</option>
+                    <option value="votes">En çok desteklenen</option>
+                  </select>
+                </label>
+                <button type="button" disabled={!filtered.length} onClick={() => downloadReportCsv(filtered)}
+                  className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 text-sm font-bold text-emerald-900 hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-50">
+                  <Download size={17} aria-hidden="true" /> Excel (CSV) İndir
+                </button>
+              </div>
+            )}
           </div>
           <div className="admin-filters">
             <label><Search size={17} /><input aria-label="Bildirim ara" type="search" placeholder="Başlık, açıklama veya takip kodu"

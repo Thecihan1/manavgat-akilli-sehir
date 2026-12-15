@@ -35,11 +35,10 @@ export function trackingCode(id: string) {
   return id.slice(0, 8).toUpperCase()
 }
 
-export async function uploadPhoto(photo: File) {
+export async function uploadPhoto(photo: Blob) {
   const bucket = supabase.storage.from('bildirimler')
-  const extension = photo.type.split('/')[1].replace(/[^a-z0-9]/gi, '')
-  const path = `${crypto.randomUUID()}.${extension}`
-  const { error } = await bucket.upload(path, photo, { contentType: photo.type })
+  const path = `${crypto.randomUUID()}.jpg`
+  const { error } = await bucket.upload(path, photo, { contentType: 'image/jpeg' })
   if (error) throw new Error('Fotoğraf yüklenemedi. Bağlantınızı ve dosya boyutunu kontrol edip tekrar deneyin.')
   return bucket.getPublicUrl(path).data.publicUrl
 }
