@@ -49,6 +49,12 @@ export async function submitReport(input: ReportInput) {
     .select('id').single<{ id: string }>()
   if (error) {
     if (error.code === '42501') throw new Error('Bildirim kaydı için veritabanı izni bulunamadı.')
+    if (error.code === 'P0001' && error.message === 'report_duplicate') {
+      throw new Error('Bu başlıkla aynı mahalle için son iki dakika içinde bir bildirim alındı.')
+    }
+    if (error.code === 'P0001' && error.message === 'report_rate_limit') {
+      throw new Error('Şu anda çok sayıda bildirim alıyoruz. Lütfen bir dakika sonra tekrar deneyin.')
+    }
     throw new Error('Kayıt doğrulanamadı. Tekrar göndermeden önce Talepler & Takip sayfasını kontrol edin.')
   }
   return data.id

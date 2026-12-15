@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   ArrowDownWideNarrow, ArrowLeft, CheckCircle2, ChevronRight, ClipboardList, Clock3,
-  Download, HardHat, Image as ImageIcon, ListFilter, Map as MapIcon, MapPin, Search, ThumbsUp, X,
+  Download, HardHat, Image as ImageIcon, ListFilter, Map as MapIcon, MapPin, Megaphone, Search, ThumbsUp, X,
 } from 'lucide-react'
 import { date, normalize, statuses, trackingCode, type Report } from './lib/reports'
 import { downloadReportCsv } from './lib/reportCsv'
@@ -12,6 +12,8 @@ import { ReportMap } from './ReportMap'
 import { hasLocation, statusColors } from './lib/locations'
 import ReportDrawer from './ReportDrawer'
 import AdminAccess, { AdminLogout } from './AdminAccess'
+import AnnouncementsManager from './AnnouncementsManager'
+import { useLanguage } from './lib/language'
 import './admin.css'
 
 function Summary({ rows }: { rows: Report[] | null }) {
@@ -127,8 +129,10 @@ export default function Admin() {
 }
 
 function Dashboard() {
+  const { copy } = useLanguage()
   const { reports, failed, live, retry, updateReport } = useReports(true)
-  const [mapView, setMapView] = useState(false)
+  const [view, setView] = useState<'reports' | 'map' | 'announcements'>('reports')
+  const mapView = view === 'map'
   const [filters, setFilters] = useState(initial)
   const [sort, setSort] = useState('latest')
   const [ids, setIds] = useState<string[]>([])
@@ -168,8 +172,9 @@ function Dashboard() {
           <strong>Manavgat<small>Belediye Yönetim Paneli</small></strong>
         </div>
         <nav aria-label="Yönetim">
-          <button aria-pressed={!mapView} onClick={() => setMapView(false)}><ClipboardList size={19} /> Vatandaş Bildirimleri</button>
-          <button aria-pressed={mapView} onClick={() => setMapView(true)}><MapIcon size={19} /> Harita Görünümü</button>
+          <button aria-pressed={view === 'reports'} onClick={() => setView('reports')}><ClipboardList size={19} /> Vatandaş Bildirimleri</button>
+          <button aria-pressed={view === 'announcements'} onClick={() => setView('announcements')}><Megaphone size={19} className="shrink-0" /> {copy("Kesinti & Duyuru Yönetimi")}</button>
+          <button aria-pressed={mapView} onClick={() => setView('map')}><MapIcon size={19} /> Harita Görünümü</button>
         </nav>
         <div className="admin-nav-footer">
           <Link to="/"><ArrowLeft size={18} /> Vatandaş Uygulamasına Dön</Link>
@@ -177,6 +182,13 @@ function Dashboard() {
         </div>
       </aside>
       <main className="admin-main">
+        {view === 'announcements' ? (
+          <>
+            <h1 className="mb-6 text-2xl font-extrabold tracking-tight lg:text-3xl">{copy("Kesinti & Duyuru Yönetimi")}</h1>
+            <AnnouncementsManager />
+          </>
+        ) : (
+          <>
         <header className="mb-6 flex flex-wrap items-center justify-between gap-3">
           <div>
             <p className="mb-1 text-xs font-bold tracking-wider text-slate-500">MANAVGAT BELEDİYESİ</p>
@@ -261,6 +273,8 @@ function Dashboard() {
             open([])
           }} />}
         {feedback && <p className="fixed right-5 bottom-5 z-20 rounded-xl bg-slate-900 px-5 py-4 text-sm font-bold text-white shadow-xl" role="status">{feedback}</p>}
+          </>
+        )}
       </main>
     </div>
   )

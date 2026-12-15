@@ -13,3 +13,9 @@ Anonim kullanıcılar herkese açık bildirim alanlarını okuyabilir ve başlan
 Eski demo sayacı katkıları tarayıcı bazında kaydetmediğinden, o dönemde verilen destekler toplamda görünmeye devam eder. Yeni destekler tarayıcı bazında eklenip geri çekilebilir.
 
 `demo_realtime.sql` önceki demo kurulumu içindir. Canlı geçiş için yukarıdaki migration kullanılır.
+
+## Duyuru yönetimi ve bildirim sınırları
+
+`20261215_cms_tracking_security.sql` dosyasını yönetici RLS migration’ından sonra uygulayın. İki örnek duyuru yalnızca tablo boşken eklenir. Personel bunları **Kesinti & Duyuru Yönetimi** ekranından yayından kaldırabilir veya silebilir.
+
+Vatandaş ekranları duyuru akışının Realtime değişikliğini dinler ve aktif kayıtları tekrar okur. Yayından kaldırılan duyurunun içeriği bu değişiklik mesajına eklenmez. Bildirim kuralı, aynı başlık ve mahalle için iki dakika bekler ve ilçe genelinde bir dakikada en fazla 15 kayıt kabul eder. `bildirimler` kovasının yükleme sınırı 2 MiB’dir ve JPEG, PNG, WebP kabul edilir.

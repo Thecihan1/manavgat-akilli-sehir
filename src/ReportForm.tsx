@@ -1,4 +1,4 @@
-import { useLanguage } from './lib/language'
+import { locales, useLanguage } from './lib/language'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, Camera, Check, CheckCircle2, Send, X } from 'lucide-react'
@@ -6,6 +6,7 @@ import type { LatLngTuple } from 'leaflet'
 import { neighborhoodCenters, neighborhoods, reportKinds } from './city'
 import { submitReport, trackingCode, uploadPhoto } from './lib/reports'
 import { useReportPhoto } from './lib/useReportPhoto'
+import { getReportCooldownSeconds, rememberReport, reportCooldownKey } from './lib/reportTracking'
 import LocationPicker from './LocationPicker'
 
 type Kind = typeof reportKinds[number]
@@ -23,21 +24,38 @@ function Confirmation({ id }: { id: string }) {
         <p className="text-xs font-bold">{copy("Takip kodunuz")}</p>
         <strong className="mt-1 block font-mono text-2xl tracking-widest select-all">{trackingCode(id)}</strong>
       </div>
-      <Link className="primary-button" to="/talepler">{copy("Talepleri Gör")}</Link>
+      <Link className="primary-button" to={`/talepler?kod=${trackingCode(id)}`}>{copy("Talepleri Gör")}</Link>
       <Link to="/" className="text-sm font-bold text-emerald-700">{copy("Ana Sayfa")}</Link>
     </section>
   )
 }
 
 function Form({ kind }: { kind: Kind }) {
-  const { copy } = useLanguage()
+  const { copy, language } = useLanguage()
   const { photo, preview, preparing, failed, select } = useReportPhoto()
   const [position, setPosition] = useState<LatLngTuple | null>(null)
   const [neighborhoodCenter, setNeighborhoodCenter] = useState<LatLngTuple | null>(null)
   const [sending, setSending] = useState(false)
   const [error, setError] = useState('')
   const [id, setId] = useState('')
+  const [remaining, setRemaining] = useState(getReportCooldownSeconds)
   const uploaded = useRef<string | null>(null)
+  const submitting = useRef(false)
+
+  useEffect(() => {
+    function tick() {
+      setRemaining(getReportCooldownSeconds())
+    }
+    function sync(event: StorageEvent) {
+      if (event.key === reportCooldownKey || event.key === null) tick()
+    }
+    const interval = window.setInterval(tick, 1000)
+    window.addEventListener('storage', sync)
+    return () => {
+      window.clearInterval(interval)
+      window.removeEventListener('storage', sync)
+    }
+  }, [])
 
   function choosePhoto(file: File | null) {
     setError('')
@@ -51,7 +69,12 @@ function Form({ kind }: { kind: Kind }) {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (sending || preparing || failed) return
+    if (submitting.current || preparing || failed) return
+    const wait = getReportCooldownSeconds()
+    if (wait) {
+      setRemaining(wait)
+      return
+    }
     const fields = new FormData(event.currentTarget)
     const value = (key: string) => String(fields.get(key) ?? '').trim()
     if (!value('title') || !value('description')) {
@@ -62,20 +85,34 @@ function Form({ kind }: { kind: Kind }) {
       setError('Lütfen konumunuzu kullanın veya haritada bir nokta seçin.')
       return
     }
+    submitting.current = true
     setSending(true)
     setError('')
-    try {
+    const [lat, lng] = position
+    async function send() {
+      // Another tab may have submitted while this one waited for the browser lock.
+      const wait = getReportCooldownSeconds()
+      if (wait) {
+        setRemaining(wait)
+        return
+      }
       if (photo && !uploaded.current) uploaded.current = await uploadPhoto(photo)
       const reportId = await submitReport({
         type: kind.type, category: value('category'), title: value('title'),
         description: value('description'), neighborhood: value('neighborhood'),
-        lat: position[0], lng: position[1], image_url: uploaded.current,
+        lat, lng, image_url: uploaded.current,
       })
+      rememberReport(reportId)
       setId(reportId)
       select(null)
+    }
+    try {
+      if (navigator.locks) await navigator.locks.request(reportCooldownKey, send)
+      else await send()
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Bildirim gönderilemedi. Lütfen tekrar deneyin.')
     } finally {
+      submitting.current = false
       setSending(false)
     }
   }
@@ -157,7 +194,10 @@ function Form({ kind }: { kind: Kind }) {
             {copy("Başlık, kategori, mahalle, seçtiğiniz harita noktası ve fotoğraf herkese açıktır. Kişisel bilgi paylaşmayın.")}
           </p>
           {error && <p role="alert" className="error-box">{copy(error)}</p>}
-          <button className="primary-button" type="submit" disabled={sending || preparing || failed}>
+          {remaining > 0 && <p className="rounded-xl bg-amber-50 p-3 text-sm font-semibold text-amber-950">
+            {copy("Yeni bildirim için {seconds} sn bekleyin.", { seconds: new Intl.NumberFormat(locales[language]).format(remaining) })}
+          </p>}
+          <button className="primary-button" type="submit" disabled={sending || preparing || failed || remaining > 0}>
             <Send size={18} /> {copy(sending ? 'Gönderiliyor…' : 'Bildirimi Gönder')}
           </button>
         </fieldset>

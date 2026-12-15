@@ -1,7 +1,10 @@
+import { lazy, Suspense } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRight, CalendarDays, Camera, ChevronRight, ClipboardList, Newspaper, Siren, Sparkles } from 'lucide-react'
-import { agriculture, assistant, outages, shortcuts, stories } from './city'
+import { ArrowRight, CalendarDays, Camera, ChevronRight, ClipboardList, Newspaper, Sparkles } from 'lucide-react'
+import { agriculture, assistant, shortcuts, stories } from './city'
 import { useLanguage } from './lib/language'
+
+const HomeAnnouncement = lazy(() => import('./HomeAnnouncement'))
 
 function CityAssistant() {
   const { t } = useLanguage()
@@ -16,20 +19,6 @@ function CityAssistant() {
         <ArrowRight className="ml-auto text-leaf" size={20} />
       </Link>
     </section>
-  )
-}
-
-function Alert() {
-  const { t } = useLanguage()
-  return (
-    <Link className="alert" to={outages.path}>
-      <span className="rounded-full bg-red-100 p-2.5"><Siren size={22} /></span>
-      <div>
-        <h2>{t('alert')}</h2>
-        <p>{t('alertDescription')}</p>
-      </div>
-      <ChevronRight size={18} />
-    </Link>
   )
 }
 
@@ -100,7 +89,7 @@ export default function Home() {
     <>
       <CityAssistant />
       <div className="home">
-        <Alert />
+        <Suspense fallback={null}><HomeAnnouncement /></Suspense>
         <Actions />
         <QuickAccess />
         <Link to={agriculture.path} className="panel mt-5 flex items-center gap-3 p-4 text-sm font-bold">
